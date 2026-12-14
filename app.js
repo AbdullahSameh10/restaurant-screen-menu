@@ -1,6 +1,7 @@
 /* =========================================================================
    الديوان — منيو شاشة
    كل محتوى القائمة في menu-data.js، وهذا الملف يدير العرض والانتقال فقط.
+   الفكرة: شاشة واحدة لكل طبق، بتكبير ناعم للصورة وحركة ظهور متتابعة.
    ========================================================================= */
 
 (function () {
@@ -16,6 +17,10 @@
     return String(value).replace(/[0-9]/g, function (d) { return map[+d]; });
   }
 
+  function pad2(value) {
+    return String(value).padStart(2, "0");
+  }
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -27,9 +32,15 @@
     return node;
   }
 
+  var MARK_SVG =
+    '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+    '<circle cx="24" cy="24" r="11.5" fill="none" stroke="currentColor" stroke-width="1.3"/>' +
+    '<path d="M24 6.5v35M6.5 24h35" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".38"/>' +
+    "</svg>";
+
   function hideMissingData() {
     document.body.innerHTML =
-      '<p style="font-family:system-ui;padding:40px;color:#F3E9D8;font-size:20px">' +
+      '<p style="font-family:system-ui;padding:40px;color:#231B13;font-size:20px">' +
       "ملف البيانات menu-data.js غير موجود أو به خطأ في الصياغة. راجع الملف وأعد تحميل الصفحة." +
       "</p>";
   }
@@ -41,7 +52,7 @@
 
   /* ---------------- عناصر الصفحة ---------------- */
 
-  var sectionsWrap = document.getElementById("sections");
+  var deck = document.getElementById("deck");
   var tabsEl = document.getElementById("tabs");
   var progressFill = document.getElementById("progressFill");
   var btnPrev = document.getElementById("btnPrev");
@@ -55,110 +66,236 @@
 
   var restaurant = data.restaurant || {};
   var currency = restaurant.currency || "ج.م";
+  var brandName = restaurant.name || "الديوان";
   var sections = data.sections;
-  var rotationMs = clamp(Number(data.rotationSeconds) || 12, 3, 600) * 1000;
 
-  var reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  var state = {
-    index: 0,
-    paused: false,
-    elapsed: 0,
-    last: 0,
-    leavingTimer: 0
+  var HOLD = {
+    cover: 6000,
+    chapter: 6500,
+    item: clamp(Number(data.rotationSeconds) || 8, 4, 600) * 1000,
+    outro: 6000
   };
 
-  /* ---------------- الترويسة ---------------- */
+  var reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var state = { index: 0, paused: false, elapsed: 0, last: 0, hold: HOLD.cover };
 
-  (function fillBrand() {
-    var nameEl = document.getElementById("brandName");
-    var subEl = document.getElementById("brandSub");
-    var noteEl = document.getElementById("brandNote");
-    if (nameEl && restaurant.name) nameEl.textContent = restaurant.name;
-    if (subEl) {
-      var bits = [restaurant.tagline, restaurant.city].filter(Boolean);
-      if (bits.length) subEl.textContent = bits.join(" · ");
+  /* ---------------- صورة الغلاف ---------------- */
+
+  function frameTop(sectionTitle, counter) {
+    var top = el("div", "frame__top");
+
+    var brand = el("div", "brand");
+    var mark = el("span", "brand__mark");
+    mark.innerHTML = MARK_SVG;
+    brand.appendChild(mark);
+    brand.appendChild(el("span", "brand__name", brandName));
+    top.appendChild(brand);
+
+    var meta = el("div", "frame__meta");
+    if (sectionTitle) meta.appendChild(el("span", "frame__cat", sectionTitle));
+    if (counter) {
+      var num = el("span", "frame__num", counter);
+      num.setAttribute("dir", "ltr");
+      meta.appendChild(num);
     }
-    if (noteEl && restaurant.note) noteEl.textContent = restaurant.note;
-    if (restaurant.name) document.title = restaurant.name + " — منيو الشاشة";
+    top.appendChild(meta);
+
+    return top;
+  }
+
+  function makePlate(item) {
+    var plate = el("div", "plate");
+
+    var band = el("div", "plate__band");
+    band.setAttribute("aria-hidden", "true");
+    plate.appendChild(band);
+
+    var ring = el("div", "plate__ring");
+    ring.setAttribute("aria-hidden", "true");
+    plate.appendChild(ring);
+
+    var photo = el("div", "plate__photo");
+    if (item.image) {
+      var img = document.createElement("img");
+      img.className = "plate__img";
+      img.src = item.image;
+      img.alt = item.name ? "صورة " + item.name : "";
+      img.loading = "eager";
+      img.decoding = "async";
+      photo.appendChild(img);
+    } else {
+      plate.classList.add("plate--empty");
+      photo.appendChild(el("span", "plate__initial", (item.name || "؟").trim().charAt(0)));
+    }
+    plate.appendChild(photo);
+
+    if (item.price != null && item.price !== "") {
+      var price = el("div", "price");
+      price.appendChild(el("span", "price__label", "فقط"));
+      price.appendChild(el("span", "price__value", arabicDigits(item.price)));
+      price.appendChild(el("span", "price__cur", currency));
+      plate.appendChild(price);
+    }
+
+    return plate;
+  }
+
+  /* ---------------- بناء الشرائح ---------------- */
+
+  var slides = [];
+  var sectionSlideIndex = [];
+
+  function addSlide(node, hold, meta) {
+    var slide = { el: node, hold: hold, kind: meta.kind, section: meta.section };
+    node.classList.add("slide", "slide--" + meta.kind);
+    deck.appendChild(node);
+    slides.push(slide);
+    return slide;
+  }
+
+  /* الغلاف */
+  (function buildCover() {
+    var node = el("section", "slide");
+    node.style.setProperty("--accent", (sections[0] && sections[0].accent) || "#7C2F2C");
+    var frame = el("div", "frame");
+
+    var inner = el("div", "cover");
+    var mark = el("div", "cover__mark");
+    mark.innerHTML = MARK_SVG;
+    inner.appendChild(mark);
+
+    inner.appendChild(el("p", "cover__kicker", "قائمة الطعام"));
+    inner.appendChild(el("h1", "cover__title", brandName));
+
+    var bits = [restaurant.tagline, restaurant.city].filter(Boolean);
+    if (bits.length) inner.appendChild(el("p", "cover__sub", bits.join(" · ")));
+
+    var names = sections
+      .map(function (section) { return section.title; })
+      .filter(Boolean);
+    if (names.length) {
+      var indexRow = el("ul", "cover__index");
+      names.forEach(function (name) { indexRow.appendChild(el("li", null, name)); });
+      inner.appendChild(indexRow);
+    }
+
+    if (restaurant.note) inner.appendChild(el("p", "cover__note", restaurant.note));
+
+    frame.appendChild(inner);
+    node.appendChild(frame);
+    addSlide(node, HOLD.cover, { kind: "cover", section: -1 });
   })();
 
-  /* ---------------- بناء الأقسام ---------------- */
-
-  var sectionNodes = [];
-
+  /* الأقسام وطبق كل شاشة */
   sections.forEach(function (section, sectionIndex) {
     var items = Array.isArray(section.items) ? section.items : [];
+    var accent = section.accent || "#7C2F2C";
+    var counter = arabicDigits(pad2(sectionIndex + 1)) + " / " + arabicDigits(pad2(sections.length));
 
-    var node = el("section", "section");
-    node.id = "section-" + sectionIndex;
-    node.setAttribute("aria-label", section.title || "قسم");
-    node.setAttribute("aria-hidden", "true");
+    /* شاشة القسم */
+    var chapterNode = el("section", "slide");
+    chapterNode.style.setProperty("--accent", accent);
+    var chapterFrame = el("div", "frame");
+    chapterFrame.appendChild(frameTop(section.title, counter));
 
-    var head = el("div", "section__head");
+    var chapter = el("div", "chapter");
 
-    var headMain = el("div", "section__headmain");
-    var title = el("h2", "section__title");
-    title.appendChild(el("span", null, section.title || ""));
-    headMain.appendChild(title);
+    var chapterHead = el("div", "chapter__head");
+    chapterHead.appendChild(el("span", "chapter__index", arabicDigits(pad2(sectionIndex + 1))));
+    chapterHead.appendChild(el("h2", "chapter__title", section.title || ""));
+    if (section.subtitle) chapterHead.appendChild(el("p", "chapter__sub", section.subtitle));
+    chapter.appendChild(chapterHead);
 
-    if (section.subtitle) {
-      headMain.appendChild(el("p", "section__sub", section.subtitle));
+    if (items.length) {
+      var grid = el("ul", "chapter__grid");
+      items.forEach(function (item, rowIndex) {
+        var card = el("li", "card");
+        card.style.setProperty("--i", String(rowIndex));
+
+        var thumb = el("span", "card__thumb");
+        if (item.image) {
+          var thumbImg = document.createElement("img");
+          thumbImg.src = item.image;
+          thumbImg.alt = "";
+          thumbImg.loading = "lazy";
+          thumb.appendChild(thumbImg);
+        }
+        card.appendChild(thumb);
+
+        var body = el("span", "card__body");
+        body.appendChild(el("span", "card__name", item.name || ""));
+        var price = el("span", "card__price");
+        price.appendChild(el("span", null, arabicDigits(item.price != null ? item.price : "")));
+        price.appendChild(el("span", "card__cur", currency));
+        body.appendChild(price);
+        card.appendChild(body);
+
+        grid.appendChild(card);
+      });
+      chapter.appendChild(grid);
     }
-    head.appendChild(headMain);
+    chapterFrame.appendChild(chapter);
+    chapterNode.appendChild(chapterFrame);
+    addSlide(chapterNode, HOLD.chapter, { kind: "chapter", section: sectionIndex });
+    sectionSlideIndex[sectionIndex] = slides.length - 1;
 
-    var count = el(
-      "span",
-      "section__count",
-      arabicDigits(String(sectionIndex + 1).padStart(2, "0")) +
-        " / " +
-        arabicDigits(String(sections.length).padStart(2, "0"))
-    );
-    count.setAttribute("dir", "ltr");
-    head.appendChild(count);
-
-    node.appendChild(head);
-    node.appendChild(el("div", "section__rule"));
-
-    var list = el("ul", "items");
-    var columns = items.length > 6 ? 2 : 1;
-    if (columns === 1) {
-      list.classList.add("items--single");
-    } else {
-      list.style.setProperty("--rows", String(Math.ceil(items.length / columns)));
-    }
-
+    /* شاشة لكل طبق */
     items.forEach(function (item, itemIndex) {
-      var li = el("li", "item");
-      li.style.setProperty("--i", String(itemIndex));
+      var node = el("section", "slide");
+      node.style.setProperty("--accent", accent);
 
-      var row = el("div", "item__row");
-      row.appendChild(el("h3", "item__name", item.name || ""));
+      var frame = el("div", "frame");
+      frame.appendChild(
+        frameTop(
+          section.title,
+          arabicDigits(pad2(itemIndex + 1)) + " / " + arabicDigits(pad2(items.length))
+        )
+      );
+
+      var body = el("div", "item");
+
+      var text = el("div", "item__text");
+      var name = el("h2", "item__name", item.name || "");
+      text.appendChild(name);
+
+      if (item.description) text.appendChild(el("p", "item__desc", item.description));
 
       if (Array.isArray(item.tags) && item.tags.length) {
-        row.appendChild(el("span", "item__tag", item.tags[0]));
+        var tags = el("div", "item__tags");
+        item.tags.forEach(function (tag) { tags.appendChild(el("span", "item__tag", tag)); });
+        text.appendChild(tags);
       }
 
-      row.appendChild(el("span", "item__dots"));
+      body.appendChild(text);
+      body.appendChild(makePlate(item));
+      frame.appendChild(body);
+      node.appendChild(frame);
 
-      var price = el("span", "item__price");
-      price.appendChild(el("span", null, arabicDigits(item.price != null ? item.price : "")));
-      price.appendChild(el("span", "item__cur", currency));
-      row.appendChild(price);
-
-      li.appendChild(row);
-
-      if (item.description) {
-        li.appendChild(el("p", "item__desc", item.description));
-      }
-
-      list.appendChild(li);
+      addSlide(node, HOLD.item, { kind: "item", section: sectionIndex });
     });
-
-    node.appendChild(list);
-    sectionsWrap.appendChild(node);
-    sectionNodes.push(node);
   });
+
+  /* الختام */
+  (function buildOutro() {
+    var node = el("section", "slide");
+    var lastSection = sections[sections.length - 1] || {};
+    node.style.setProperty("--accent", lastSection.accent || "#7C2F2C");
+    var frame = el("div", "frame");
+    var inner = el("div", "outro");
+
+    var mark = el("div", "outro__mark");
+    mark.innerHTML = MARK_SVG;
+    inner.appendChild(mark);
+    inner.appendChild(el("h2", "outro__title", brandName));
+    var bits = [restaurant.tagline, restaurant.city].filter(Boolean);
+    if (bits.length) inner.appendChild(el("p", "outro__sub", bits.join(" · ")));
+    if (restaurant.note) inner.appendChild(el("p", "outro__note", restaurant.note));
+    inner.appendChild(el("p", "outro__thanks", "شكرًا لزيارتكم"));
+
+    frame.appendChild(inner);
+    node.appendChild(frame);
+    addSlide(node, HOLD.outro, { kind: "outro", section: -1 });
+  })();
 
   /* ---------------- أزرار الأقسام ---------------- */
 
@@ -167,45 +304,45 @@
     tab.type = "button";
     tab.setAttribute("aria-current", "false");
     tab.addEventListener("click", function () {
-      goTo(index, "manual");
+      goTo(sectionSlideIndex[index], "manual");
     });
     tabsEl.appendChild(tab);
     return tab;
   });
 
-  /* ---------------- الانتقال بين الأقسام ---------------- */
+  /* ---------------- الانتقال ---------------- */
 
   function goTo(index, source) {
-    var total = sections.length;
+    var total = slides.length;
     var next = ((index % total) + total) % total;
+    var previous = slides[state.index];
 
-    var current = sectionNodes[state.index];
-    var target = sectionNodes[next];
-
-    if (current && current !== target) {
-      current.classList.remove("is-active");
-      current.classList.add("is-leaving");
-      current.setAttribute("aria-hidden", "true");
-      window.clearTimeout(state.leavingTimer);
-      state.leavingTimer = window.setTimeout(function () {
-        current.classList.remove("is-leaving");
-      }, 460);
+    if (previous && previous.el !== slides[next].el) {
+      previous.el.classList.remove("is-active");
+      previous.el.classList.add("is-leaving");
+      window.setTimeout(function () { previous.el.classList.remove("is-leaving"); }, 620);
     }
 
-    target.classList.remove("is-leaving");
-    target.classList.add("is-active");
-    target.setAttribute("aria-hidden", "false");
+    var current = slides[next];
+    current.el.classList.remove("is-leaving");
+    current.el.style.setProperty("--hold", current.hold + "ms");
+    current.el.classList.add("is-active");
+
+    var accent = current.el.style.getPropertyValue("--accent");
+    if (accent) root.style.setProperty("--accent", accent.trim());
 
     state.index = next;
+    state.hold = current.hold;
     state.elapsed = 0;
     progressFill.style.width = "0%";
 
     tabButtons.forEach(function (tab, tabIndex) {
-      tab.setAttribute("aria-current", tabIndex === next ? "true" : "false");
+      tab.setAttribute("aria-current", tabIndex === current.section ? "true" : "false");
     });
 
     if (announcer) {
-      announcer.textContent = "القسم: " + (sections[next].title || "");
+      var label = current.el.querySelector(".item__name, .chapter__title, .cover__title, .outro__title");
+      announcer.textContent = label ? label.textContent : "";
     }
 
     if (source === "manual") state.last = performance.now();
@@ -220,16 +357,14 @@
     state.paused = paused;
     btnPause.setAttribute("aria-pressed", paused ? "true" : "false");
     pauseLabel.textContent = paused ? "استئناف الانتقال" : "إيقاف الانتقال";
-    pauseIcon.querySelector("path").setAttribute("d", paused ? PLAY_PATH : PAUSE_PATH);
-    pauseIcon.querySelector("path").setAttribute("fill", paused ? "currentColor" : "none");
-    pauseIcon.querySelector("path").setAttribute("stroke-linecap", paused ? "round" : "round");
+    var path = pauseIcon.querySelector("path");
+    path.setAttribute("d", paused ? PLAY_PATH : PAUSE_PATH);
+    path.setAttribute("fill", paused ? "currentColor" : "none");
+    root.classList.toggle("is-paused", paused);
     if (!paused) state.last = performance.now();
   }
 
-  btnPause.addEventListener("click", function () {
-    setPaused(!state.paused);
-  });
-
+  btnPause.addEventListener("click", function () { setPaused(!state.paused); });
   btnPrev.addEventListener("click", function () { goTo(state.index - 1, "manual"); });
   btnNext.addEventListener("click", function () { goTo(state.index + 1, "manual"); });
 
@@ -241,10 +376,10 @@
 
     if (!state.paused && !document.hidden) {
       state.elapsed += delta;
-      if (state.elapsed >= rotationMs) {
+      if (state.elapsed >= state.hold) {
         goTo(state.index + 1, "auto");
       } else {
-        progressFill.style.width = (state.elapsed / rotationMs) * 100 + "%";
+        progressFill.style.width = (state.elapsed / state.hold) * 100 + "%";
       }
     }
 
@@ -269,12 +404,9 @@
     var active = isFullscreen();
     btnFs.setAttribute("aria-label", active ? "إنهاء ملء الشاشة" : "ملء الشاشة");
     btnFs.setAttribute("title", active ? "إنهاء ملء الشاشة" : "ملء الشاشة");
-    document.body.classList.toggle("is-fullscreen", active);
   }
 
-  if (!fullscreenSupported()) {
-    btnFs.hidden = true;
-  }
+  if (!fullscreenSupported()) btnFs.hidden = true;
 
   btnFs.addEventListener("click", function () {
     var target = document.documentElement;
@@ -323,36 +455,51 @@
       default:
         if (/^[1-9]$/.test(event.key)) {
           var target = Number(event.key) - 1;
-          if (target < sections.length) {
+          if (sectionSlideIndex[target] != null) {
             event.preventDefault();
-            goTo(target, "manual");
+            goTo(sectionSlideIndex[target], "manual");
           }
         }
     }
+  });
+
+  /* ---------------- السحب على الجوال ---------------- */
+
+  var touchStart = null;
+
+  deck.addEventListener("pointerdown", function (event) {
+    if (event.pointerType === "mouse") return;
+    touchStart = { x: event.clientX, y: event.clientY };
+  });
+
+  deck.addEventListener("pointerup", function (event) {
+    if (!touchStart) return;
+    var dx = event.clientX - touchStart.x;
+    var dy = event.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    goTo(state.index + (dx < 0 ? 1 : -1), "manual");
   });
 
   /* ---------------- الساعة ---------------- */
 
   function tickClock() {
     var now = new Date();
-    var hours = String(now.getHours()).padStart(2, "0");
-    var minutes = String(now.getMinutes()).padStart(2, "0");
-    clockEl.textContent = arabicDigits(hours) + ":" + arabicDigits(minutes);
+    clockEl.textContent =
+      arabicDigits(pad2(now.getHours())) + ":" + arabicDigits(pad2(now.getMinutes()));
   }
 
-  /* ---------------- ارتفاع الشريط على الجوال ---------------- */
+  /* ---------------- ارتفاع شريط التحكم ---------------- */
 
-  var bar = document.querySelector(".bar");
+  var hud = document.querySelector(".hud");
 
-  function syncBarHeight() {
-    if (!bar) return;
-    var isStacked = window.matchMedia("(max-width: 900px)").matches;
-    var height = isStacked ? bar.offsetHeight : 0;
-    root.style.setProperty("--bar-h", height + "px");
+  function syncHudHeight() {
+    if (!hud) return;
+    root.style.setProperty("--hud-h", hud.offsetHeight + "px");
   }
 
-  window.addEventListener("resize", syncBarHeight);
-  window.addEventListener("orientationchange", syncBarHeight);
+  window.addEventListener("resize", syncHudHeight);
+  window.addEventListener("orientationchange", syncHudHeight);
 
   /* ---------------- تقليل الحركة ---------------- */
 
@@ -366,18 +513,37 @@
     reduceMotionQuery.addListener(syncMotionPreference);
   }
 
+  /* ---------------- تحميل مسبق للصور ---------------- */
+
+  (function preload() {
+    sections.forEach(function (section) {
+      (section.items || []).forEach(function (item) {
+        if (!item.image) return;
+        var img = new Image();
+        img.src = item.image;
+      });
+    });
+  })();
+
   /* ---------------- الإقلاع ---------------- */
 
   syncMotionPreference();
-  syncBarHeight();
   tickClock();
   window.setInterval(tickClock, 15000);
 
-  goTo(0, "init");
+  /* رابط لشاشة معيّنة: index.html#3 يفتح على الشاشة الرابعة ويقف عندها */
+  var hashIndex = parseInt(String(window.location.hash || "").replace(/[^0-9]/g, ""), 10);
+  if (!isNaN(hashIndex)) {
+    goTo(hashIndex, "manual");
+    setPaused(true);
+  } else {
+    goTo(0, "init");
+  }
   state.last = performance.now();
   window.requestAnimationFrame(frame);
 
   window.requestAnimationFrame(function () {
     document.body.classList.add("is-ready");
+    syncHudHeight();
   });
 })();

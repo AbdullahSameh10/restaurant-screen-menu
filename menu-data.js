@@ -12,16 +12,25 @@
      مثال:   "price": 265
      ولا تكتب "265 ج.م"؛ العملة تُضاف تلقائيًا من "currency" بالأسفل.
 
+   كيف تبدّل صورة صنف:
+     ضع الصورة في مجلد assets بنفس المقاس (مربّعة، 900×900)،
+     ثم اكتب اسمها في "image" بدل الاسم القديم.
+     مثال:   "image": "assets/fattah.webp"
+
    كيف تضيف صنفًا جديدًا:
      انسخ سطر الصنف كاملًا مع الفاصلة التي بعده، والصقه داخل القائمة،
-     ثم غيّر الاسم والوصف والسعر. لا تحذف الأقواس { } ولا الفواصل بين الأصناف.
+     ثم غيّر الاسم والوصف والسعر والصورة. لا تحذف الأقواس { } ولا الفواصل.
 
    كيف تحذف صنفًا:
      احذف السطر كاملًا من "{" إلى "}," مع الفاصلة التي بعده.
 
-   كيف تغيّر مدة بقاء كل قسم قبل الانتقال:
+   كيف تغيّر مدة بقاء الطبق قبل الانتقال:
      غيّر الرقم في "rotationSeconds" بالأسفل. الرقم بالثواني،
-     مثال: 12 يعني أن كل قسم يبقى 12 ثانية ثم ينتقل إلى الذي بعده.
+     مثال: 8 يعني أن كل طبق يبقى 8 ثوانٍ ثم ينتقل إلى الذي بعده.
+
+   كيف تغيّر لون القسم:
+     "accent" هو لون القسم: دائرة السعر والخط الصغير وعنوان القسم.
+     الأطباق الرئيسية نبيتي غامق، المشروبات أخضر زيتوني، الحلويات كراميل.
 
    ملاحظة: إن أخطأت في صياغة الملف فلن يظهر المنيو؛ أعِد الملف كما كان،
    أو راجع الفاصلة أو القوس الناقص.
@@ -35,9 +44,7 @@ window.MENU_DATA = {
     "currency": "ج.م",
     "note": "الأسعار بالجنيه المصري، وتشمل ضريبة الخدمة"
   },
-
-  "rotationSeconds": 12,
-
+  "rotationSeconds": 8,
   "sections": [
     {
       "title": "الأطباق الرئيسية",
@@ -47,56 +54,73 @@ window.MENU_DATA = {
           "name": "فتة باللحم الضاني",
           "description": "أرز بالشعرية مغمور بمرق الطماطم، لحم ضاني مسلوق، وثوم مقلي",
           "price": 265,
-          "tags": ["الأكثر طلبًا"]
+          "tags": [
+            "الأكثر طلبًا"
+          ],
+          "image": "assets/fattah.webp"
         },
         {
           "name": "حمام محشي فريك",
           "description": "حمام بلدي محشي فريكًا بالبهارات، مشوي على الفحم",
-          "price": 340
+          "price": 340,
+          "image": "assets/hamam-freek.webp"
         },
         {
           "name": "ملوخية بالدجاج البلدي",
           "description": "ملوخية مفرومة ناعمًا بالثوم والكزبرة، مع دجاج بلدي وأرز أبيض",
-          "price": 195
+          "price": 195,
+          "image": "assets/molokhia.webp"
         },
         {
           "name": "كباب وكفتة",
           "description": "كباب ولحم مفروم على الفحم، مع طحينة وخبز بلدي ساخن",
-          "price": 290
+          "price": 290,
+          "image": "assets/kebab-kofta.webp"
         },
         {
           "name": "بامية باللحم",
           "description": "بامية خضراء بمرق الطماطم واللحم، تُقدَّم مع أرز بالشعرية",
-          "price": 210
+          "price": 210,
+          "image": "assets/bamia.webp"
         },
         {
           "name": "سمك بلطي مشوي",
           "description": "بلطي طازج بالردة والليمون، مع أرز صيادية وسلطة بلدي",
-          "price": 240
+          "price": 240,
+          "image": "assets/samak-bolti.webp"
         },
         {
           "name": "رقاق باللحم",
           "description": "رقاق رفيع باللحم المفروم، مخبوز في الفرن حتى يتحمّر وجهه",
-          "price": 185
+          "price": 185,
+          "image": "assets/raqaq.webp"
         },
         {
           "name": "مسقعة باذنجان",
           "description": "باذنجان مشوي، صلصة طماطم، لحم مفروم، وطبقة بشاميل خفيفة",
           "price": 175,
-          "tags": ["نباتي"]
+          "tags": [
+            "نباتي"
+          ],
+          "image": "assets/mesaa.webp"
         },
         {
           "name": "طاجن بطاطس باللحم",
           "description": "بطاطس مسواة في الطاجن مع لحم مفروم وبهارات الشرق",
-          "price": 165
+          "price": 165,
+          "image": "assets/tagen-batates.webp"
         },
         {
           "name": "كشري الديوان",
           "description": "أرز وعدس ومكرونة، مع صلصة وكزبرة ودقة ثوم",
           "price": 120,
-          "tags": ["نباتي"]
+          "tags": [
+            "نباتي"
+          ],
+          "image": "assets/koshari.webp"
         }
-      ]
+      ],
+      "accent": "#7C2F2C"
     },
     {
       "title": "المشروبات",
@@ -106,55 +130,70 @@ window.MENU_DATA = {
           "name": "شاي بالنعناع الطازج",
           "description": "براد صغير على الفحم، يُقدَّم مع نعناع بلدي طازج",
           "price": 45,
-          "tags": ["براد"]
+          "tags": [
+            "براد"
+          ],
+          "image": "assets/shai-naana.webp"
         },
         {
           "name": "قهوة تركي",
           "description": "بن محمّص على النار، تُقدَّم على الطريقة القديمة",
-          "price": 40
+          "price": 40,
+          "image": "assets/ahwa-turki.webp"
         },
         {
           "name": "عرقسوس",
           "description": "مثلج أو ساخن، بمقدار سكرك",
-          "price": 35
+          "price": 35,
+          "image": "assets/erqsoos.webp"
         },
         {
           "name": "تمر هندي",
           "description": "منقوع طويلًا حتى يغلظ لونه، ويُقدَّم مثلجًا",
-          "price": 35
+          "price": 35,
+          "image": "assets/tamr-hindi.webp"
         },
         {
           "name": "عصير قصب",
           "description": "يُعصر عند الطلب، بدون سكر مضاف",
-          "price": 40
+          "price": 40,
+          "image": "assets/asab.webp"
         },
         {
           "name": "ليمون بالنعناع",
           "description": "ليمون بلدي مع نعناع وثلج مجروش",
-          "price": 45
+          "price": 45,
+          "image": "assets/limon-naana.webp"
         },
         {
           "name": "سحلب بالمكسرات",
           "description": "سحلب بالقرفة والزبيب، وفوقه بندق ولوز",
-          "price": 65
+          "price": 65,
+          "image": "assets/sahlab.webp"
         },
         {
           "name": "كركديه مثلج",
           "description": "زهور كركديه منقوعة على البارد، حمراء داكنة",
-          "price": 35
+          "price": 35,
+          "image": "assets/karkade.webp"
         },
         {
           "name": "قهوة فرنساوي",
           "description": "تُقدَّم في كوب صغير، مع ماء بارد إلى جانبها",
-          "price": 50
+          "price": 50,
+          "image": "assets/ahwa-fransawi.webp"
         },
         {
           "name": "عصير مانجو",
           "description": "مانجو طازجة في موسمها، بلا حليب",
           "price": 70,
-          "tags": ["موسمي"]
+          "tags": [
+            "موسمي"
+          ],
+          "image": "assets/mango.webp"
         }
-      ]
+      ],
+      "accent": "#3E6B4F"
     },
     {
       "title": "الحلويات",
@@ -164,55 +203,70 @@ window.MENU_DATA = {
           "name": "أم علي",
           "description": "رقاق بالحليب والمكسرات، تُحمَّر في الفرن عند الطلب",
           "price": 95,
-          "tags": ["تُقدَّم ساخنة"]
+          "tags": [
+            "تُقدَّم ساخنة"
+          ],
+          "image": "assets/om-ali.webp"
         },
         {
           "name": "كنافة بالمكسرات",
           "description": "كنافة ناعمة بالقطر، محشوة ببندق ولوز",
-          "price": 110
+          "price": 110,
+          "image": "assets/konafa.webp"
         },
         {
           "name": "بسبوسة بالقشطة",
           "description": "بسبوسة بالسميد والقطر، مع قشطة طازجة",
-          "price": 85
+          "price": 85,
+          "image": "assets/basbousa-qeshta.webp"
         },
         {
           "name": "رز بلبن",
           "description": "يُبرَّد ساعتين، ويُقدَّم مع قرفة ناعمة",
-          "price": 60
+          "price": 60,
+          "image": "assets/roz-belaban.webp"
         },
         {
           "name": "مهلبية بالفستق",
           "description": "مهلبية بماء الورد، وفوقها فستق حلبي مجروش",
-          "price": 65
+          "price": 65,
+          "image": "assets/mahalabeya.webp"
         },
         {
           "name": "عش السرايا",
           "description": "طبقات من الخبز المحمّص والقشطة والقطر",
-          "price": 80
+          "price": 80,
+          "image": "assets/esh-el-saraya.webp"
         },
         {
           "name": "قطايف بالجبن",
           "description": "قطايف مشوية، محشوة جبنًا حلوًا، مع قطر خفيف",
           "price": 85,
-          "tags": ["موسمي"]
+          "tags": [
+            "موسمي"
+          ],
+          "image": "assets/qatayef.webp"
         },
         {
           "name": "بسبوسة باللوز",
           "description": "قطعة واحدة، مع فنجان قهوة تركي",
-          "price": 75
+          "price": 75,
+          "image": "assets/basbousa-loz.webp"
         },
         {
           "name": "فاكهة موسمية",
           "description": "طبق مشترك من فاكهة اليوم، مقطّعة عند الطلب",
-          "price": 90
+          "price": 90,
+          "image": "assets/fakiha.webp"
         },
         {
           "name": "تمر بالجوز",
           "description": "تمر مصري محشو جوزًا، يُقدَّم مع الشاي",
-          "price": 55
+          "price": 55,
+          "image": "assets/tamr-goz.webp"
         }
-      ]
+      ],
+      "accent": "#9A5B2C"
     }
   ]
 };
