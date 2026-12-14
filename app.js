@@ -340,6 +340,20 @@
     clockEl.textContent = arabicDigits(hours) + ":" + arabicDigits(minutes);
   }
 
+  /* ---------------- ارتفاع الشريط على الجوال ---------------- */
+
+  var bar = document.querySelector(".bar");
+
+  function syncBarHeight() {
+    if (!bar) return;
+    var isStacked = window.matchMedia("(max-width: 900px)").matches;
+    var height = isStacked ? bar.offsetHeight : 0;
+    root.style.setProperty("--bar-h", height + "px");
+  }
+
+  window.addEventListener("resize", syncBarHeight);
+  window.addEventListener("orientationchange", syncBarHeight);
+
   /* ---------------- تقليل الحركة ---------------- */
 
   function syncMotionPreference() {
@@ -355,6 +369,7 @@
   /* ---------------- الإقلاع ---------------- */
 
   syncMotionPreference();
+  syncBarHeight();
   tickClock();
   window.setInterval(tickClock, 15000);
 
