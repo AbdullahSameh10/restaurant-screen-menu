@@ -32,6 +32,23 @@
     return node;
   }
 
+  /* تقسيم العنوان إلى كلمات، كل كلمة تدخل لوحدها بترتيب.
+     التقسيم على المسافات فقط، فاتصال الحروف العربية يبقى سليمًا. */
+  function splitWords(node) {
+    var text = (node.textContent || "").trim();
+    if (!text) return node;
+    var words = text.split(/\s+/);
+    node.textContent = "";
+    node.classList.add("split");
+    words.forEach(function (word, index) {
+      var span = el("span", "w", word);
+      span.style.setProperty("--w", String(index));
+      node.appendChild(span);
+      if (index < words.length - 1) node.appendChild(document.createTextNode(" "));
+    });
+    return node;
+  }
+
   var MARK_SVG =
     '<svg viewBox="0 0 48 48" aria-hidden="true">' +
     '<circle cx="24" cy="24" r="11.5" fill="none" stroke="currentColor" stroke-width="1.3"/>' +
@@ -70,10 +87,10 @@
   var sections = data.sections;
 
   var HOLD = {
-    cover: 6000,
-    chapter: 6500,
-    item: clamp(Number(data.rotationSeconds) || 8, 4, 600) * 1000,
-    outro: 6000
+    cover: 4000,
+    chapter: 4500,
+    item: clamp(Number(data.rotationSeconds) || 5, 3, 600) * 1000,
+    outro: 4000
   };
 
   var reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -127,6 +144,10 @@
       plate.classList.add("plate--empty");
       photo.appendChild(el("span", "plate__initial", (item.name || "؟").trim().charAt(0)));
     }
+    var sheen = el("span", "plate__sheen");
+    sheen.setAttribute("aria-hidden", "true");
+    photo.appendChild(sheen);
+
     plate.appendChild(photo);
 
     if (item.price != null && item.price !== "") {
@@ -136,6 +157,15 @@
       price.appendChild(el("span", "price__cur", currency));
       plate.appendChild(price);
     }
+
+    var sparks = el("div", "plate__sparks");
+    sparks.setAttribute("aria-hidden", "true");
+    ["a", "b", "c"].forEach(function (key, sparkIndex) {
+      var spark = el("span", "plate__spark plate__spark--" + key);
+      spark.style.setProperty("--i", String(sparkIndex));
+      sparks.appendChild(spark);
+    });
+    plate.appendChild(sparks);
 
     return plate;
   }
@@ -165,7 +195,7 @@
     inner.appendChild(mark);
 
     inner.appendChild(el("p", "cover__kicker", "قائمة الطعام"));
-    inner.appendChild(el("h1", "cover__title", brandName));
+    inner.appendChild(splitWords(el("h1", "cover__title", brandName)));
 
     var bits = [restaurant.tagline, restaurant.city].filter(Boolean);
     if (bits.length) inner.appendChild(el("p", "cover__sub", bits.join(" · ")));
@@ -175,7 +205,11 @@
       .filter(Boolean);
     if (names.length) {
       var indexRow = el("ul", "cover__index");
-      names.forEach(function (name) { indexRow.appendChild(el("li", null, name)); });
+      names.forEach(function (name, nameIndex) {
+        var li = el("li", null, name);
+        li.style.setProperty("--i", String(nameIndex));
+        indexRow.appendChild(li);
+      });
       inner.appendChild(indexRow);
     }
 
@@ -202,7 +236,7 @@
 
     var chapterHead = el("div", "chapter__head");
     chapterHead.appendChild(el("span", "chapter__index", arabicDigits(pad2(sectionIndex + 1))));
-    chapterHead.appendChild(el("h2", "chapter__title", section.title || ""));
+    chapterHead.appendChild(splitWords(el("h2", "chapter__title", section.title || "")));
     if (section.subtitle) chapterHead.appendChild(el("p", "chapter__sub", section.subtitle));
     chapter.appendChild(chapterHead);
 
@@ -255,14 +289,18 @@
       var body = el("div", "item");
 
       var text = el("div", "item__text");
-      var name = el("h2", "item__name", item.name || "");
+      var name = splitWords(el("h2", "item__name", item.name || ""));
       text.appendChild(name);
 
       if (item.description) text.appendChild(el("p", "item__desc", item.description));
 
       if (Array.isArray(item.tags) && item.tags.length) {
         var tags = el("div", "item__tags");
-        item.tags.forEach(function (tag) { tags.appendChild(el("span", "item__tag", tag)); });
+        item.tags.forEach(function (tag, tagIndex) {
+          var chip = el("span", "item__tag", tag);
+          chip.style.setProperty("--t", String(tagIndex));
+          tags.appendChild(chip);
+        });
         text.appendChild(tags);
       }
 
@@ -286,7 +324,7 @@
     var mark = el("div", "outro__mark");
     mark.innerHTML = MARK_SVG;
     inner.appendChild(mark);
-    inner.appendChild(el("h2", "outro__title", brandName));
+    inner.appendChild(splitWords(el("h2", "outro__title", brandName)));
     var bits = [restaurant.tagline, restaurant.city].filter(Boolean);
     if (bits.length) inner.appendChild(el("p", "outro__sub", bits.join(" · ")));
     if (restaurant.note) inner.appendChild(el("p", "outro__note", restaurant.note));
@@ -320,7 +358,7 @@
     if (previous && previous.el !== slides[next].el) {
       previous.el.classList.remove("is-active");
       previous.el.classList.add("is-leaving");
-      window.setTimeout(function () { previous.el.classList.remove("is-leaving"); }, 620);
+      window.setTimeout(function () { previous.el.classList.remove("is-leaving"); }, 800);
     }
 
     var current = slides[next];
