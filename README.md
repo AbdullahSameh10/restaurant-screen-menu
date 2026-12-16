@@ -6,7 +6,7 @@
 
 بيانات المطعم والأصناف والأسعار في هذا المشروع افتراضية، وُضعت لتوضيح الشكل النهائي.
 
-**النسخة الحيّة:** https://abdullahsameh10.github.io/restaurant-screen-menu/
+**النسخة الحيّة:** https://eng-abdullahsameh.github.io/restaurant-screen-menu/
 
 ---
 
